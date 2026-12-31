@@ -1,385 +1,354 @@
-/* Offline-first interactive guide (no backend).
-   - Loads content from data.json
-   - Builds TOC + collapsible cards
-   - Provides per-section and master checklist with localStorage persistence
-*/
-
-const $ = (sel) => document.querySelector(sel);
-const tocEl = $("#toc");
-const contentEl = $("#content");
-const searchEl = $("#search");
-const dialog = $("#checklistDialog");
-const masterChecklistEl = $("#masterChecklist");
-const progressBar = $("#progressBar");
-const progressText = $("#progressText");
-
-const LS_KEY = "outside_guide_checkmarks_v1";
-
-function loadState(){
-  try { return JSON.parse(localStorage.getItem(LS_KEY) || "{}"); }
-  catch { return {}; }
+/* Outside Construction Transition Guide. Keep original anchor and task keys
+   stable, even when adjacent sections are read together as chapters. */
+'use strict';
+const $ = selector => document.querySelector(selector);
+const all = selector => [...document.querySelectorAll(selector)];
+const esc = text => text.replace(/[&<>"]/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'}[c]));
+const key = (s,i) => s.slug+'::'+i;
+const num = n => String(n).padStart(2,'0');
+const LS_KEY = 'outside_guide_checkmarks_v1';
+const PLACE = 'outside_guide_place_v1';
+const chapters = [
+  {first:1, name:'Leaving the power company'},
+  {first:5, name:'Cards, tools & paperwork'},
+  {first:12, name:'Benefits & your ticket'},
+  {first:18, name:'Signing the books'},
+  {first:22, name:'Finding work & taking a call'},
+  {first:31, name:'Life on the road'}
+];
+// Each entry in content is one paragraph. Keep the section IDs stable for
+// bookmarks, saved reading positions and checklist progress.
+function paragraphs(s) {
+  const ink = s.slug === "36-lets-drag" ? '<img class="drag-art" src="/assets/draggin-up.webp" width="1536" height="1024" alt="A dragonfly hauling a Tramp or Die bag full of cash." loading="lazy">' : "";
+  return ink + s.content.map((p,i)=>{
+    const style = s.n===1 && i===0 ? 'lead' : i===s.pull ? 'pull' : '';
+    return '<p class="'+style+'">'+esc(p)+'</p>';
+  }).join('');
 }
-function saveState(state){
-  localStorage.setItem(LS_KEY, JSON.stringify(state));
+const reader=$('#content'), tools=$('.tools'), search=$('#search'), sheet=$('#checklistDialog');
+let sections=[], tasks=[], state={}, currentChapter=0, active=null, storageOK=true;
+function load(name){
+  try { return localStorage.getItem(name); }
+  catch { unavailable(); return null; }
 }
-
-function slugify(s){
-  return s.toLowerCase()
-    .replace(/[^a-z0-9\s-]/g,"")
-    .trim()
-    .replace(/\s+/g,"-")
-    .slice(0,70);
+function save(name,value){
+  try { localStorage.setItem(name,value); } catch { unavailable(); }
 }
-
-function escapeHtml(str){
-  return str.replace(/[&<>"]/g, (c)=>({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+function unavailable(){
+  storageOK=false;
+  $('#storageInfo').textContent='This browser can’t save your progress. It’ll reset if you leave or reload the page.';
 }
-
-function highlight(text, q){
-  if(!q) return escapeHtml(text);
-  const safe = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const re = new RegExp(safe, "ig");
-  return escapeHtml(text).replace(re, (m)=>`<span class="highlight">${m}</span>`);
+function readChecks(){
+  try{
+    const stored=JSON.parse(load(LS_KEY));
+    return stored && typeof stored==='object' && !Array.isArray(stored) ? stored : {};
+  } catch { return {}; }
 }
-
-function sectionKey(sectionSlug, itemIndex){
-  return `${sectionSlug}::${itemIndex}`;
-}
-
-function computeProgress(data, state){
-  let total=0, done=0;
-  data.sections.forEach(sec=>{
-    const slug = sec.slug;
-    if(sec.checklist && sec.checklist.length){
-      sec.checklist.forEach((_, idx)=>{
-        total++;
-        if(state[sectionKey(slug, idx)]) done++;
-      });
-    }
-  });
-  const pct = total ? Math.round((done/total)*100) : 0;
-  return {total, done, pct};
-}
-function updateProgressUI(data, state){
-  if(!progressBar || !progressText) return;
-  const {pct} = computeProgress(data, state);
-  progressBar.style.width = pct + "%";
-  progressText.textContent = pct + "%";
-}
-function buildTOC(data, state){
-  if(!tocEl) return;
-  tocEl.innerHTML = "";
-  data.sections.forEach((sec)=>{
-    const a = document.createElement("a");
-    a.href = `#${sec.slug}`;
-    a.dataset.slug = sec.slug;
-
-    const dot = document.createElement("span");
-    dot.className = "dot";
-
-    if(sec.checklist && sec.checklist.length){
-      const allDone = sec.checklist.every((_, idx)=> state[sectionKey(sec.slug, idx)]);
-      if(allDone) dot.classList.add("done");
-    }
-
-    const labelWrap = document.createElement("span");
-    const label = document.createElement("div");
-    label.className = "label";
-    label.textContent = sec.title;
-
-    const sub = document.createElement("div");
-    sub.className = "sub";
-    const meta = sec.checklist?.length
-      ? `${sec.checklist.length} checklist item(s)`
-      : `${sec.content.length} paragraph(s)`;
-    sub.textContent = meta;
-
-    labelWrap.appendChild(label);
-    labelWrap.appendChild(sub);
-
-    a.appendChild(dot);
-    a.appendChild(labelWrap);
-
-    tocEl.appendChild(a);
-  });
-
-  highlightActiveTOC();
-}
-
-function highlightActiveTOC(){
-  const slug = (location.hash || "").replace("#","") || null;
-  document.querySelectorAll(".toc a").forEach(a=>{
-    a.classList.toggle("active", slug && a.dataset.slug === slug);
-  });
-}
-
-function buildCards(data, state, query=""){
-  contentEl.innerHTML = "";
-  const q = query.trim();
-
-  const filtered = !q ? data.sections : data.sections.filter(sec=>{
-    const inTitle = sec.title.toLowerCase().includes(q.toLowerCase());
-    const inText = sec.content.some(p => p.toLowerCase().includes(q.toLowerCase()));
-    const inTasks = (sec.checklist||[]).some(t => t.toLowerCase().includes(q.toLowerCase()));
-    return inTitle || inText || inTasks;
-  });
-
-  if(filtered.length === 0){
-    const empty = document.createElement("div");
-    empty.className = "card";
-    empty.innerHTML = `<div class="card-header"><div><h2 class="card-title">No results</h2><div class="card-meta"><span class="pill">Try a different search.</span></div></div></div>`;
-    contentEl.appendChild(empty);
-    return;
+function setChecks(keys,checked){
+  if(storageOK) state=readChecks();
+  for(const k of keys){
+    if(checked) state[k]=true;
+    else delete state[k];
   }
-
-  filtered.forEach((sec, idx)=>{
-    const card = document.createElement("section");
-    card.className = "card";
-    card.id = sec.slug;
-
-    const hasChecklist = sec.checklist && sec.checklist.length;
-
-    const header = document.createElement("div");
-    header.className = "card-header";
-    header.setAttribute("role","button");
-    header.setAttribute("tabindex","0");
-
-    const left = document.createElement("div");
-    const title = document.createElement("h2");
-    title.className = "card-title";
-    title.innerHTML = highlight(sec.title, q);
-
-    const meta = document.createElement("div");
-    meta.className = "card-meta";
-    meta.innerHTML = hasChecklist
-      ? `<span class="pill">${sec.checklist.length} item(s)</span><span class="pill">Checklist</span>`
-      : `<span class="pill">${sec.content.length} paragraph(s)</span>`;
-
-    left.appendChild(title);
-    left.appendChild(meta);
-
-    const right = document.createElement("div");
-    right.className = "muted";
-    right.textContent = "Click to open";
-
-    header.appendChild(left);
-    header.appendChild(right);
-
-    const body = document.createElement("div");
-    body.className = "card-body";
-
-    const grid = document.createElement("div");
-    grid.className = "grid2";
-
-    const textBox = document.createElement("div");
-    textBox.className = "box text";
-    textBox.innerHTML = `<h3>Section</h3>` + sec.content.map(p=>`<p>${highlight(p, q)}</p>`).join("");
-
-    const sideBox = document.createElement("div");
-    sideBox.className = "box";
-
-    if(hasChecklist){
-      sideBox.innerHTML = `<h3>Checklist</h3><div class="checklist"></div><div class="section-actions">
-        <button class="smallbtn" type="button" data-action="markSection">Mark section</button>
-        <button class="smallbtn" type="button" data-action="clearSection">Clear section</button>
-      </div>`;
-      const list = sideBox.querySelector(".checklist");
-
-      sec.checklist.forEach((item, i)=>{
-        const id = `${sec.slug}__${i}`;
-        const row = document.createElement("div");
-        row.className = "check";
-
-        const input = document.createElement("input");
-        input.type = "checkbox";
-        input.id = id;
-        input.checked = !!state[sectionKey(sec.slug, i)];
-        input.addEventListener("change", ()=>{
-          const st = loadState();
-          st[sectionKey(sec.slug, i)] = input.checked;
-          saveState(st);
-          updateProgressUI(data, st);
-          buildTOC(data, st);
-        });
-
-        const label = document.createElement("label");
-        label.setAttribute("for", id);
-        label.innerHTML = highlight(item, q);
-
-        row.appendChild(input);
-        row.appendChild(label);
-        list.appendChild(row);
-      });
-
-      sideBox.querySelector('[data-action="markSection"]').addEventListener("click", ()=>{
-        const st = loadState();
-        sec.checklist.forEach((_, i)=> st[sectionKey(sec.slug, i)] = true);
-        saveState(st);
-        updateProgressUI(data, st);
-        buildTOC(data, st);
-        buildCards(data, st, searchEl.value);
-      });
-      sideBox.querySelector('[data-action="clearSection"]').addEventListener("click", ()=>{
-        const st = loadState();
-        sec.checklist.forEach((_, i)=> delete st[sectionKey(sec.slug, i)]);
-        saveState(st);
-        updateProgressUI(data, st);
-        buildTOC(data, st);
-        buildCards(data, st, searchEl.value);
-      });
-
-    } else {
-      sideBox.innerHTML = `<h3>Notes</h3>
-        <div class="muted" style="line-height:1.5">
-          No checklist items were defined for this section.
-          Use search above to jump between topics.
-        </div>`;
+  save(LS_KEY,JSON.stringify(state));
+  refreshCounts();
+}
+function refreshCounts(){
+  const done = tasks.filter(k=>state[k]).length;
+  for(const el of all('progress')) { el.max=tasks.length; el.value=done; }
+  for(const el of all('[data-count]')) el.textContent=done+' / '+tasks.length;
+  for(const input of all('[data-task]')) input.checked=!!state[input.dataset.task];
+  for(const block of all('.task-group')){
+    const inputs=block.querySelectorAll('input');
+    const count=block.querySelectorAll(':checked').length;
+    block.querySelector('.task-count').textContent=count+' / '+inputs.length;
+    if(block.querySelector('.bulk')){
+      block.querySelector('[data-action=markSection]').disabled=count===inputs.length;
+      block.querySelector('[data-action=clearSection]').disabled=!count;
     }
-
-    grid.appendChild(textBox);
-    grid.appendChild(sideBox);
-    body.appendChild(grid);
-
-    card.appendChild(header);
-    card.appendChild(body);
-
-    // open/close behavior
-    function toggle(open){
-      const willOpen = open ?? !card.classList.contains("open");
-      card.classList.toggle("open", willOpen);
-      right.textContent = willOpen ? "Click to close" : "Click to open";
-    }
-    header.addEventListener("click", ()=> toggle());
-    header.addEventListener("keydown", (e)=>{
-      if(e.key === "Enter" || e.key === " "){
-        e.preventDefault(); toggle();
+  }
+  $('#markAll').disabled=done===tasks.length;
+  $('#clearAll').disabled=!done;
+}
+function checklist(s,master=false){
+  if(!s.checklist.length) return '';
+  const title=master ? '<a href="#'+s.slug+'">'+esc(s.title)+'</a>' : 'Checklist';
+  const items=s.checklist.map((t,i)=>
+    '<label class="task"><input type="checkbox" data-task="'+key(s,i)+'"><span>'+esc(t)+'</span></label>').join('');
+  return '<div class="task-group"><h3 class="task-title">'+title+'<span class="task-count"></span></h3>'+items+
+    (master?'':'<div class="bulk"><button data-action="markSection">Mark section</button><button data-action="clearSection">Clear section</button></div>')+'</div>';
+}
+function buildChapters(){
+  chapters.forEach((ch,i)=>{
+    ch.sections=sections.slice(ch.first-1,chapters[i+1] ? chapters[i+1].first-1 : sections.length);
+    ch.sections.forEach(s=>s.chapter=i);
+    ch.slug=ch.sections[0].slug;
+  });
+  all('.chapters').forEach((nav,index)=>{
+    nav.innerHTML=chapters.map((c,i)=>{
+      const id='chapter-nav-'+index+'-'+i;
+      return '<div class="entry"><button class="chapter-row" data-index="'+i+'" aria-expanded="false" aria-controls="'+id+'"><span>'+num(i+1)+'</span><span>'+esc(c.name)+'</span><i class="expand" aria-hidden="true"></i></button>'+
+        '<div class="section-links" id="'+id+'" hidden>'+c.sections.map(s=>'<a href="#'+s.slug+'">'+esc(s.title)+'</a>').join('')+'</div></div>';
+    }).join('');
+  });
+  reader.innerHTML=chapters.map((c,i)=>{
+    const prev=chapters[i-1],next=chapters[i+1];
+    const links=(prev?'<a href="#'+prev.slug+'"><span>Previous chapter</span>'+esc(prev.name)+'</a>':'')+
+      (next?'<a href="#'+next.slug+'"><span>Next chapter</span>'+esc(next.name)+'</a>':'<a href="#top"><span>End of the guide</span>Back to top</a>');
+    return '<article class="chapter" aria-label="'+esc(c.name)+'" hidden>'+
+      '<div class="flash" style="--x:'+(i%3*50)+'%;--y:'+(i<3?0:100)+'%" aria-hidden="true"></div>'+
+      '<p class="chapter-name"><svg aria-hidden="true"><use href="#bolt"/></svg>Chapter '+num(i+1)+'</p>'+
+      c.sections.map((s,j)=>{
+        const title='<span class="section-title">'+esc(s.title)+'</span>';
+        const id='body-'+s.n;
+        return '<section class="topic" id="'+s.slug+'" tabindex="-1"><h2>'+
+          (j?'<button class="topic-toggle" aria-expanded="true" aria-controls="'+id+'">'+title+'<span aria-hidden="true" class="expand"></span></button>':title)+
+          '</h2><div class="topic-body" id="'+id+'"><div class="copy">'+paragraphs(s)+'</div>'+checklist(s)+'</div></section>';
+      }).join('')+'<nav class="pager" aria-label="Continue reading">'+links+'</nav></article>';
+  }).join('');
+  $('#masterChecklist').innerHTML=sections.map(s=>checklist(s,true)).join('');
+}
+function expand(button,open){
+  button.setAttribute('aria-expanded',String(open));
+  document.getElementById(button.getAttribute('aria-controls')).hidden=!open;
+}
+function startAt(s){
+  $('#start').href='#'+s.slug;
+  $('#start span').textContent=s.n===1?'Start reading':'Keep reading';
+  $('#start').title=s.title;
+}
+function selectSection(s){
+  if(active===s) return;
+  active=s;
+  all('.section-links [aria-current]').forEach(link=>link.removeAttribute('aria-current'));
+  all('.section-links a[href="#'+s.slug+'"]').forEach(link=>link.setAttribute('aria-current','location'));
+}
+function showChapter(s,jump=false){
+  currentChapter=s.chapter;
+  all('.chapter').forEach((el,i)=>el.hidden=i!==currentChapter);
+  all('.chapter-row').forEach(b=>{
+    const chosen=Number(b.dataset.index)===currentChapter;
+    b.classList.toggle('selected',chosen);
+    expand(b,chosen);
+  });
+  const target=document.getElementById(s.slug);
+  const toggle=target.querySelector('.topic-toggle');
+  if(toggle) expand(toggle,true);
+  selectSection(s);
+  if(jump){
+    const position=s===chapters[currentChapter].sections[0]?reader:target;
+    target.focus({preventScroll:true});
+    position.scrollIntoView({block:'start'});
+    $('#sidebar').scrollTop=0;
+    const shown=$('#sidebar .selected');
+    if(shown.offsetTop>$('#sidebar').clientHeight/2) $('#sidebar').scrollTop=shown.offsetTop-50;
+    remember(s);
+  }
+}
+function remember(s){
+  if($('#start').hash!=='#'+s.slug) { save(PLACE,s.slug); startAt(s); }
+}
+function track(){
+  const offset=tools.offsetHeight+70;
+  if(reader.getBoundingClientRect().top>offset) return;
+  let found=chapters[currentChapter].sections[0];
+  for(const s of chapters[currentChapter].sections){
+    if(document.getElementById(s.slug).getBoundingClientRect().top<=offset) found=s;
+  }
+  selectSection(found);
+  remember(found);
+}
+function follow(hash,query=''){
+  const s=sections.find(s=>hash==='#'+s.slug);
+  if(!s) return;
+  removeHighlights();
+  showChapter(s,true);
+  if(query) highlightMatch(s,query);
+}
+function move(hash,query=''){
+  if(hash!==location.hash) history.pushState(null,'',hash);
+  follow(hash,query);
+}
+function highlight(text,q){
+  if(!q) return esc(text);
+  const needle=q.toLowerCase(),haystack=text.toLowerCase();
+  let html='',from=0,pos=haystack.indexOf(needle);
+  while(pos>=0){
+    html+=esc(text.slice(from,pos))+'<mark>'+esc(text.slice(pos,pos+q.length))+'</mark>';
+    from=pos+q.length;
+    pos=haystack.indexOf(needle,from);
+  }
+  return html+esc(text.slice(from));
+}
+function removeHighlights(){
+  all('.topic mark').forEach(m=>m.replaceWith(m.textContent));
+}
+function highlightMatch(s,q){
+  const topic=document.getElementById(s.slug);
+  for(const el of topic.querySelectorAll('.section-title,.copy p,.task span')) el.innerHTML=highlight(el.textContent,q);
+  const match=topic.querySelector('mark');
+  if(match && match.getBoundingClientRect().bottom>innerHeight-32) match.scrollIntoView({block:'center'});
+}
+function updateResults(){
+  const q=search.value.trim(),needle=q.toLowerCase();
+  $('#matches').hidden=!q;
+  $('#clearSearch').hidden=!search.value&&!tools.classList.contains('searching');
+  if(!q) { $('#results').replaceChildren(); return; }
+  const hits=[];
+  for(const s of sections){
+    const fields=[s.title,...s.content,...s.checklist];
+    const field=fields.findIndex(t=>t.toLowerCase().includes(needle));
+    if(field<0) continue;
+    const source=field===0?s.content[0]:fields[field];
+    const pos=Math.max(0,source.toLowerCase().indexOf(needle));
+    const start=Math.max(0,pos-42),end=Math.min(source.length,pos+q.length+70);
+    const sample=(start?'…':'')+source.slice(start,end)+(end<source.length?'…':'');
+    hits.push({s,field,html:'<a href="#'+s.slug+'"><strong>'+highlight(s.title,q)+'</strong><span>'+highlight(sample,q)+'</span></a>'});
+  }
+  hits.sort((a,b)=>Number(a.field>0)-Number(b.field>0));
+  $('#searchSummary').textContent=hits.length ? hits.length+(hits.length===1?' section':' sections') : 'No matching sections. Try another search.';
+  $('#results').innerHTML=hits.map(hit=>hit.html).join('');
+  $('#matches').scrollTop=0;
+}
+function closeSearch(){
+  tools.classList.remove('searching');
+  search.value='';
+  updateResults();
+  search.blur();
+}
+function searchFocus(){
+  if(getComputedStyle($('#openSearch')).display!=='none') tools.classList.add('searching');
+  updateResults();
+  search.focus({preventScroll:true});
+}
+function closeNav(){ $('#navToggle').setAttribute('aria-expanded','false'); }
+function printPage(tasksOnly){
+  if(tasksOnly){
+    // Paginate the whole list in normal document flow, outside the scrolling modal.
+    const copy=$('#taskCopy');
+    copy.innerHTML='<h1>Tramp Or Die</h1><p>Outside Construction Transition Guide · My checklist</p>';
+    for(const group of $('#masterChecklist').children) copy.append(group.cloneNode(true));
+    copy.querySelectorAll('input').forEach(el=>{
+      el.checked=!!state[el.dataset.task];
+      el.removeAttribute('data-task');
+    });
+  }
+  document.body.classList.toggle('print-tasks',tasksOnly);
+  window.print();
+}
+function bindUI(){
+  $('#navToggle').onclick=e=>{
+    const btn=e.currentTarget;
+    btn.setAttribute('aria-expanded',String(btn.getAttribute('aria-expanded')!=='true'));
+  };
+  document.addEventListener('click',e=>{
+    const el=e.target;
+    const query=el.closest('#results a')?search.value.trim():'';
+    if(!el.closest('.mast')) closeNav();
+    if(!el.closest('.search-wrap,#openSearch') && (!$('#matches').hidden||tools.classList.contains('searching'))) closeSearch();
+    if(el.closest('[data-close]')){el.closest('dialog').close();return;}
+    const a=el.closest('a[href^="#"]');
+    if(a&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey){
+      const hash=a.hash;
+      if(hash==='#top'){removeHighlights();return;}
+      if(sections.some(s=>'#'+s.slug===hash)){
+        e.preventDefault();
+        a.closest('dialog')?.close();
+        closeSearch();
+        move(hash,query);
+        return;
       }
-    });
-
-    contentEl.appendChild(card);
-  });
-
-  // Auto-open the hash section (if present) and scroll it into view.
-  const slug = (location.hash || "").replace("#","").trim();
-  if(slug){
-    const target = document.getElementById(slug);
-    if(target){
-      target.classList.add("open");
-      target.querySelector(".card-header .muted")?.replaceChildren(document.createTextNode("Click to close"));
-      setTimeout(()=> target.scrollIntoView({behavior:"smooth", block:"start"}), 50);
     }
-  }
-}
-
-function buildMasterChecklist(data){
-  masterChecklistEl.innerHTML = "";
-  const state = loadState();
-
-  const groups = data.sections.filter(s => s.checklist && s.checklist.length);
-
-  if(!groups.length){
-    masterChecklistEl.innerHTML = `<div class="muted">No checklist items found.</div>`;
-    return;
-  }
-
-  groups.forEach(sec=>{
-    const g = document.createElement("div");
-    g.className = "group";
-    g.innerHTML = `<div class="group-title">${escapeHtml(sec.title)}</div>`;
-    sec.checklist.forEach((item, idx)=>{
-      const id = `master__${sec.slug}__${idx}`;
-      const row = document.createElement("div");
-      row.className = "check";
-      const input = document.createElement("input");
-      input.type = "checkbox";
-      input.id = id;
-      input.checked = !!state[sectionKey(sec.slug, idx)];
-      input.addEventListener("change", ()=>{
-        const st = loadState();
-        st[sectionKey(sec.slug, idx)] = input.checked;
-        saveState(st);
-        updateProgressUI(data, st);
-        buildTOC(data, st);
-        buildCards(data, st, searchEl.value);
-      });
-
-      const label = document.createElement("label");
-      label.setAttribute("for", id);
-      label.textContent = item;
-
-      row.appendChild(input);
-      row.appendChild(label);
-      g.appendChild(row);
-    });
-    masterChecklistEl.appendChild(g);
+    const row=el.closest('.chapter-row');
+    if(row){
+      const i=Number(row.dataset.index);
+      if(i===currentChapter){
+        expand(row,row.getAttribute('aria-expanded')!=='true');
+      }else{
+        row.closest('dialog')?.close();
+        move('#'+chapters[i].slug);
+      }
+    }
+    const btn=el.closest('.topic-toggle');
+    if(btn) expand(btn,btn.getAttribute('aria-expanded')!=='true');
+    const bulk=el.closest('[data-action]');
+    if(bulk){
+      const keys=[...bulk.closest('.task-group').querySelectorAll('input')].map(el=>el.dataset.task);
+      setChecks(keys,bulk.dataset.action==='markSection');
+    }
   });
+  document.addEventListener('change',e=>{
+    if(e.target.matches('[data-task]')) setChecks([e.target.dataset.task],e.target.checked);
+  });
+  $('#toggleChecklist').onclick=()=>sheet.showModal();
+  $('#openContents').onclick=()=>$('#contents').showModal();
+  $('#markAll').onclick=()=>setChecks(tasks,true);
+  $('#clearAll').onclick=()=>{
+    const confirm=$('#confirm');
+    confirm.returnValue='';
+    confirm.showModal();
+    confirm.addEventListener('close',()=>{ if(confirm.returnValue==='ok') setChecks(tasks,false); },{once:true});
+  };
+  for(const dialog of all('dialog')){
+    dialog.addEventListener('click',e=>{
+      if(e.target!==dialog)return;
+      const r=dialog.getBoundingClientRect();
+      if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom) dialog.close();
+    });
+  }
+  $('#print').onclick=()=>printPage(false);
+  $('#printTasks').onclick=()=>printPage(true);
+  window.addEventListener('afterprint',()=>{
+    document.body.classList.remove('print-tasks');
+    $('#taskCopy').replaceChildren();
+  });
+  $('#openSearch').onclick=searchFocus;
+  search.oninput=updateResults;
+  search.onfocus=updateResults;
+  $('#clearSearch').onclick=()=>{
+    if(search.value){search.value='';updateResults();search.focus();}
+    else{closeSearch();$('#openSearch').focus({preventScroll:true});}
+  };
+  document.addEventListener('keydown',e=>{
+    if($('dialog[open]')) return;
+    if(e.key==='Escape'){ closeSearch();closeNav();removeHighlights(); }
+    if(e.key==='/'&&e.target!==search&&!e.metaKey&&!e.altKey&&!e.ctrlKey){ e.preventDefault();searchFocus(); }
+    if(e.target===search&&e.key==='Enter'){e.preventDefault();$('#results a')?.click();}
+    if(e.target===search&&e.key==='ArrowDown'){e.preventDefault();$('#results a')?.focus();}
+  });
+  document.addEventListener('focusin',e=>{
+    if(!e.target.closest('.search-wrap,#openSearch')&&!$('#matches').hidden) closeSearch();
+  });
+  window.addEventListener('hashchange',()=>{
+    if(!location.hash) showChapter(sections[0]);
+    else follow(location.hash);
+  });
+  window.addEventListener('storage',e=>{if(e.key===LS_KEY||!e.key){state=readChecks();refreshCounts();}});
+  let pending=false;
+  window.addEventListener('scroll',()=>{
+    if(!pending) requestAnimationFrame(()=>{pending=false;track();});
+    pending=true;
+  },{passive:true});
 }
-
 async function main(){
- const res = await fetch("/data.json");
-   const data = await res.json();
-
-  // add slugs
-  data.sections = data.sections.map((s, i)=>({
-    ...s,
-    slug: slugify(`${i+1}-${s.title}`)
-  }));
-
-  const state = loadState();
-
-  buildTOC(data, state);
-  buildCards(data, state);
-
-  updateProgressUI(data, state);
-
-  window.addEventListener("hashchange", ()=>{
-    highlightActiveTOC();
-    // open the chosen section if it exists
-    const slug = (location.hash || "").replace("#","");
-    const card = document.getElementById(slug);
-    if(card){
-      card.classList.add("open");
-      card.scrollIntoView({behavior:"smooth", block:"start"});
-      card.querySelector(".card-header .muted")?.replaceChildren(document.createTextNode("Click to close"));
-    }
-  });
-
-  searchEl.addEventListener("input", ()=>{
-    const st = loadState();
-    buildCards(data, st, searchEl.value);
-  });
-
-  $("#toggleChecklist").addEventListener("click", ()=>{
-    buildMasterChecklist(data);
-    dialog.showModal();
-  });
-
-  $("#markAll").addEventListener("click", ()=>{
-    const st = loadState();
-    data.sections.forEach(sec=>{
-      if(sec.checklist && sec.checklist.length){
-        sec.checklist.forEach((_, idx)=> st[sectionKey(sec.slug, idx)] = true);
-      }
-    });
-    saveState(st);
-    updateProgressUI(data, st);
-    buildTOC(data, st);
-    buildCards(data, st, searchEl.value);
-    buildMasterChecklist(data);
-  });
-
-  $("#clearAll").addEventListener("click", ()=>{
-    saveState({});
-    updateProgressUI(data, {});
-    buildTOC(data, {});
-    buildCards(data, {}, searchEl.value);
-    buildMasterChecklist(data);
-  });
-
-  $("#print").addEventListener("click", ()=> window.print());
+  const res=await fetch('/data.json');
+  if(!res.ok) throw Error('Guide not available');
+  const data=await res.json();
+  sections=data.sections.map((s,i)=>({...s,n:i+1}));
+  tasks=sections.flatMap(s=>s.checklist.map((_,i)=>key(s,i)));
+  state=readChecks();
+  buildChapters();
+  refreshCounts();
+  bindUI();
+  const saved=load(PLACE);
+  startAt(sections.find(s=>s.slug===saved)||sections[0]);
+  showChapter(sections[0]);
+  if(location.hash){
+    await document.fonts.ready;
+    follow(location.hash);
+  }
 }
-
-main().catch(err=>{
-  console.error(err);
-  contentEl.innerHTML = `<div class="card"><div class="card-header"><div><h2 class="card-title">Error</h2><div class="card-meta"><span class="pill">Could not load data.json</span></div></div></div><div class="card-body" style="display:block"><div class="muted">Open this folder with a local web server (see README).</div></div></div>`;
+main().catch(error=>{
+  console.error(error);
+  reader.innerHTML='<h2>Couldn’t load the guide.</h2><p>Check your connection and <a href="/guides/">try again</a>.</p>';
 });

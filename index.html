@@ -1,69 +1,124 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Tramp Or Die</title>
-  <link rel="icon" href="/assets/favicon-32.png?v=2" />
-  <link rel="stylesheet" href="/styles.css?v=2" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#191a16">
+  <meta name="description" content="One lineman’s guide to signing the books, taking your first call and making a living on the road.">
+  <title>Outside Line Work | Tramp or Die</title>
+  <link rel="icon" href="/assets/favicon-32.png">
+  <link rel="preload" href="/assets/type/anton.woff2" as="font" crossorigin>
+  <link rel="preload" href="/assets/type/yellowtail.woff2" as="font" crossorigin>
+  <link rel="stylesheet" href="/handshake.css">
+  <link rel="stylesheet" href="/road.css">
+  <script src="/road.js" defer></script>
+
+  <link rel="canonical" href="https://trampordie.com/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Tramp or Die">
+  <meta property="og:title" content="Outside Line Work | Tramp or Die">
+  <meta property="og:description" content="One lineman’s guide to signing the books, taking your first call and making a living on the road.">
+  <meta property="og:url" content="https://trampordie.com/">
+  <meta property="og:image" content="https://trampordie.com/assets/handshake.webp">
+  <meta property="og:image:alt" content="Tramp or Die snake handshake">
+  <meta name="twitter:card" content="summary_large_image">
 </head>
-
-<body>
-  <header class="topbar">
-    <div class="topbar-left brand">
-     <img src="/assets/tod.1.png" alt="logo" class="home-photo">
-<div class="brand-text">
-        <div class="brand-title">Tramp Or Die</div>
-        </div>
-    </div>
-      
-      
-
-    <nav class="nav">
-      <a class="nav-link active" href="/">Home</a>
-      <a class="nav-link" href="/guides/">Guides</a>
-      <a class="nav-link" href="/about/">About</a>
-      <a class="nav-link" href="/blog/">Blog</a>
-      <a class="nav-link" href="/contact/">Contact</a>
+<body id="top">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top top-home">
+  <div class="wrap bar">
+    <div class="wordmark"><a href="/" aria-label="Tramp or Die home">Tramp <i>or</i> Die</a></div>
+    <button class="hamburger" aria-expanded="false" aria-controls="site-menu" aria-label="Menu"><svg class="ico menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h20M2 12h20M2 19h20"/></svg><svg class="ico close" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M5 19 19 5"/></svg></button>
+    <nav id="site-menu" aria-label="Main navigation">
+      <a href="/" aria-current="page">Home</a>
+      <a href="/guides/">Guides</a>
+      <a href="/shop/">Merch</a>
+      <a href="/blog/">Field Notes</a>
+      <a href="/about/">About</a>
+      <a href="/contact/">Contact</a>
     </nav>
-  </header>
 
-  <main class="page">
-    <h1 class="page-title">Home</h1>
-    <p>Welcome to Tramp Or Die.</p>
-    <!-- HOME INTRO -->
-<section class="home-intro">
-  <div class="home-intro-inner">
-    <div class="home-copy">
-      <h1 class="home-title">Tramp Or Die</h1>
-      <p class="home-lead">
-        Built for workers who want real-world guidance, not fluff. Learn fast, stay safe, and level up.
-      </p>
-
-      <div class="home-ctas">
-        <a class="btn" href="/guides/">Open the Guide</a>
-        <a class="btn btn-ghost" href="/about/">What is Tramp Or Die?</a>
+  </div>
+</header>
+<main id="main">
+<section class="paper">
+  <div class="wrap hero">
+    <div class="brand-print">
+      <img src="/assets/handshake.webp" alt="Tramp or Die" width="1536" height="1024" fetchpriority="high">
+      <div class="motto"><i></i>Hard money or no money<i></i></div>
+    </div>
+    <div class="pitch">
+      <p class="overline"><svg class="ico star" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="m12 0 3 8.5 9 .5-7 5.6 2.4 9L12 18.4 4.6 23.6l2.4-9L0 9l9-.5Z"/></svg>Outside line work<svg class="ico star" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="m12 0 3 8.5 9 .5-7 5.6 2.4 9L12 18.4 4.6 23.6l2.4-9L0 9l9-.5Z"/></svg></p>
+      <h1 class="display"><span>Wanna hit <svg class="ico bolts" viewBox="0 0 115 79" aria-hidden="true"><path fill="#e9a528" stroke="#271e13" stroke-width="3" d="m48 4-33 28 16 2-29 32 54-36-17-2 32-24Z M82 30l-34 17 14 5-35 20 56-19-13-5 38-12Z"/></svg></span> <em>the road?</em></h1>
+      <p>I put these guides together to answer the questions I had before I left the power company. Who do I call? How do I sign the books? Where the hell am I gonna stay?</p>
+      <div class="actions">
+        <a class="button" href="#guides"><svg class="ico book" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15"/></svg>Read the guides</a>
+        <a class="button outline" href="/shop/"><svg class="ico shirt" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3a4.3 4.3 0 0 0 8 0l6.7 3.6-2.4 5-2.3-1.3V21H6V10.3l-2.3 1.3-2.4-5Z"/></svg>See the merch</a>
       </div>
     </div>
-
-  <section class="media-grid">
-    <img src="/assets/Tline.2.jpg" alt="Transmission Line Work" class="home-photo">
-   <img src="assets/Tline.1.jpg" alt="Tramp Or Die" class="home-img" />
-</div>
-  </main>
-    </body>
+  </div>
+</section>
+<nav class="jump" aria-label="Quick links">
+  <div class="wrap jump-row">
+    <a href="/guides/#19-signing-the-books"><span class="ink-icon books" aria-hidden="true"></span><span>Sign the books</span></a>
+    <a href="/guides/#25-referral"><span class="ink-icon phone" aria-hidden="true"></span><span>Take a call</span></a>
+    <a href="/blog/chasing-the-call/"><span class="ink-icon ticket" aria-hidden="true"></span><span>Check the pay</span></a>
+    <a href="/guides/#31-finding-a-place-to-stay"><span class="ink-icon camper" aria-hidden="true"></span><span>Find a place to stay</span></a>
+  </div>
+</nav>
+<section class="night" id="guides">
+  <div class="wrap slice">
+    <div class="heading"><h2>Where do I start?</h2></div>
+    <div class="covers">
+      <a class="book-cover" href="/guides/">
+        <div class="cover-image print"><img src="/assets/first-call.webp" width="1280" height="853" loading="lazy" alt="A lineman watches a camper head down the highway."></div>
+        <div class="cover-body">
+          <p class="category">Leaving the power company?</p>
+          <h3>Outside Construction Transition Guide</h3>
+          <p>I hooked up my camper and drove 3,000 miles hoping I’d get a call. Here’s what I’d get squared away before you leave.</p>
+          <span class="read">Open the guide &amp; checklist</span>
+        </div>
+      </a>
+      <a class="book-cover" href="/guides/non-union-to-ibew/">
+        <div class="cover-image"><img src="/assets/Tline.2.webp" width="1080" height="1440" loading="lazy" alt="The sun setting over the wire and a transmission tower."></div>
+        <div class="cover-body">
+          <p class="category">Working nonunion?</p>
+          <h3>From Nonunion to IBEW</h3>
+          <p>Wondering if your hours will count? I’ll walk you through which hall to call, what to ask and how to show ’em what you’ve done.</p>
+          <span class="read">Read the IBEW guide</span>
+        </div>
+      </a>
+    </div>
+  </div>
+</section>
+<section class="paper notes-pair">
+  <div class="wrap slice pair">
+    <img class="postcard" src="/assets/road-flash.webp" width="1280" height="853" alt="A helicopter over the highway between transmission towers at sunset." loading="lazy">
+    <div><h2 class="brush">Field Notes</h2><div class="note-list">
+  <a href="/blog/chasing-the-call/"><h3>Before you chase the call</h3><p>Your buddy says they’re working 80s. The call says five 10s. Which one are you figuring your check on?</p></a>
+  <a href="/blog/first-week-on-the-road/"><h3>Your first week on the road</h3><p>Ever pulled up to the right yard, at the right time, on the wrong side of a locked gate? Let’s start there.</p></a>
+</div><a class="read" href="/blog/">All field notes</a></div>
+  </div>
+</section>
+<section class="goods-promo">
+  <div class="wrap promo-inner">
+    <img class="payday" src="/assets/payday.webp" width="1024" height="1536" alt="A bleary-eyed squirrel with a smoking tail, a gold chain and a stack of cash." loading="lazy">
+    <div>
+      <p class="overline"><svg class="ico star" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="m12 0 3 8.5 9 .5-7 5.6 2.4 9L12 18.4 4.6 23.6l2.4-9L0 9l9-.5Z"/></svg>Merch preview<svg class="ico star" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="m12 0 3 8.5 9 .5-7 5.6 2.4 9L12 18.4 4.6 23.6l2.4-9L0 9l9-.5Z"/></svg></p>
+      <h2>Shirts, stickers <br>&amp; patches</h2>
+      <p>That little bastard looks about how I feel after a week of 16s.</p>
+      <a class="button black" href="/shop/">See the designs</a>
+    </div>
+    <img class="fly" src="/assets/draggin-up.webp" width="1536" height="1024" alt="A dragonfly in shades makes off with a duffel full of cash." loading="lazy">
+  </div>
+</section>
+</main>
+<footer class="foot">
+  <div class="wrap foot-main">
+    <a href="/" class="fist-home" aria-label="Tramp or Die home"><img src="/assets/lightning-fist.webp" width="1536" height="1024" loading="lazy" alt="Tramp or Die"></a>
+    <div><strong>Tramp or Die LLC</strong><p>I’m a lineman sharing what I’ve learned. I don’t speak for the union or hand out jobs here.</p></div>
+    <nav aria-label="Footer"><a href="/about/">About</a><a href="/contact/">Contact</a><a href="#top">Back to top</a></nav>
+  </div>
+</footer>
+</body>
 </html>
-    
-
-    
-
-
-   
-
-  
-     
-
-       
-
-
-

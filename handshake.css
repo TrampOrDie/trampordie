@@ -1,0 +1,30 @@
+/* Keep the original 3:2 illustration intact inside its die-cut paper edge. */
+.handshake {
+  display: block;
+  position: relative;
+  flex: none;
+  width: clamp(8.5rem, 13vw, 10.75rem);
+  aspect-ratio: 1.4;
+  overflow: clip;
+  transform: rotate(3deg);
+  filter: drop-shadow(1px 3px #9b3724);
+}
+.handshake img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 120%;
+  max-width: none;
+  height: auto;
+  transform: translate(-50.7%, -47%);
+  -webkit-mask: url(/assets/handshake-edge.svg) center / contain no-repeat;
+  mask: url(/assets/handshake-edge.svg) center / contain no-repeat;
+  filter: contrast(1.08) sepia(.26) saturate(1.55) brightness(.96);
+}
+.handshake:focus-visible {
+  outline: 3px solid #e0a13c;
+  outline-offset: 4px;
+}
+@media (max-width: 50rem) {
+  .handshake { width: clamp(6.5rem, 34vw, 8.75rem) }
+}
