@@ -22,6 +22,16 @@
   <meta property="og:image" content="https://trampordie.com/assets/handshake.webp">
   <meta property="og:image:alt" content="Tramp or Die snake handshake">
   <meta name="twitter:card" content="summary_large_image">
+  <style>
+    /* Netlify removes data-netlify when it activates the form. */
+    .contact-form[data-netlify], .contact-form:not([data-netlify]) + .inbox-off { display:none }
+    .contact .pair:has(.contact-form[data-netlify]) .inbox-on { display:none }
+    .contact .pair:not(:has(.contact-form[data-netlify])) .inbox-note { display:none }
+    @supports not selector(:has(*)) {
+      .inbox-on, .inbox-note { display:none }
+      .inbox-off::before { content:"Messages are off for now."; display:block; font-weight:bold; text-align:center }
+    }
+  </style>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to content</a>
@@ -44,7 +54,8 @@
 
 <section class="paper contact"><div class="wrap slice pair">
   <div><p class="overline"><svg class="ico star" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="m12 0 3 8.5 9 .5-7 5.6 2.4 9L12 18.4 4.6 23.6l2.4-9L0 9l9-.5Z"/></svg>Contact<svg class="ico star" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="m12 0 3 8.5 9 .5-7 5.6 2.4 9L12 18.4 4.6 23.6l2.4-9L0 9l9-.5Z"/></svg></p><h1 class="display"><span>Get ahold</span> <em>of me</em></h1>
-    <p>Got a question I missed? Does your hall do things a little different? Tell me which local you’re out of and what you’ve run into.</p>
+    <p class="inbox-on">Got a question I missed? Does your hall do things a little different? Tell me which local you’re out of and what you’ve run into.</p>
+    <p class="inbox-note">Messages are off for now. Got a question about <a href="/guides/#19-signing-the-books">signing the books</a> or <a href="/guides/#25-referral">taking a call</a>? I walk through both in the guide.</p>
     
   </div>
   <form class="contact-form" name="contact" method="POST" action="/contact/thanks/" data-netlify="true" netlify-honeypot="bot-field">
@@ -57,6 +68,7 @@
     <textarea id="message" name="message" maxlength="5000" rows="5" placeholder="I’m out of Local…" required></textarea>
     <button class="button" type="submit">Send message</button>
   </form>
+  <div class="inbox-off"><img class="road-ink" src="/assets/draggin-up.webp" alt="A dragonfly taking off with a Tramp or Die bag." width="1536" height="1024"></div>
 </div></section>
 </main>
 <footer class="foot">
